@@ -19,3 +19,29 @@ services:
     depends_on:
       - python-service
     restart: unless-stopped
+
+
+  # Estos contenedores ejecutan las pruebas y terminan al finalizar.
+  java-tests:
+    build:
+      context: ./java-api
+      dockerfile: Dockerfile
+      target: build
+    profiles:
+      - tests
+    working_dir: /app
+    volumes:
+      - ./java-api:/app
+    command: ["mvn", "test"]
+
+  python-tests:
+    build:
+      context: ./python-api
+      dockerfile: Dockerfile
+      target: tests
+    profiles:
+      - tests
+    working_dir: /app
+    volumes:
+      - ./python-api:/app
+    command: ["python", "-m", "pytest", "-v"]

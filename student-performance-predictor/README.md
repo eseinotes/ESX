@@ -139,4 +139,61 @@ El repositorio mantiene una única versión final del código en lugar de tres c
 
 Java devuelve `400` cuando la entrada no es válida, `404` para un estudiante o una ruta desconocidos, `405` para un método no permitido y `503` cuando el servicio de Python no está disponible.
 
+## Pruebas unitarias
 
+JUnit es el framework utilizado para escribir y ejecutar las pruebas de Java. Mockito permite sustituir una dependencia por un objeto simulado. En este proyecto sustituye a `PredictionClient`, por lo que las pruebas pueden definir una respuesta sin iniciar Python ni realizar una petición HTTP. pytest ejecuta las pruebas de la función de cálculo escrita en Python.
+
+Los archivos de prueba se encuentran en estas carpetas:
+
+- `java-api/src/test/java/edu/example/studentperformance/StudentRepositoryTest.java` verifica las operaciones del repositorio en memoria.
+- `java-api/src/test/java/edu/example/studentperformance/StudentServiceTest.java` verifica las reglas de creación, consulta, actualización y eliminación.
+- `java-api/src/test/java/edu/example/studentperformance/StudentPredictionTest.java` verifica la coordinación con un `PredictionClient` simulado.
+- `python-api/tests/test_predictor.py` verifica la fórmula de predicción y su límite máximo.
+
+Cada prueba sigue el patrón Preparación, Ejecución y Verificación, también conocido como Arrange, Act, Assert. Primero se crean los datos necesarios, después se ejecuta una única operación y, por último, se compara el resultado con el valor esperado.
+
+`@BeforeEach` crea un repositorio nuevo antes de cada prueba de Java. De esta forma, una prueba no conserva estudiantes creados por otra prueba y los resultados son independientes. `StudentRepositoryTest` prueba una sola clase real. `StudentServiceTest` utiliza el servicio y el repositorio real en memoria, por lo que enseña la colaboración sencilla entre dos componentes y no es una prueba unitaria completamente aislada. `StudentPredictionTest` sí aísla la comunicación externa mediante Mockito.
+
+Las pruebas locales no requieren iniciar Java, FastAPI, Docker ni ningún otro servicio.
+
+Para ejecutar todas las pruebas de Java:
+
+```bash
+cd java-api
+mvn test
+```
+
+Para ejecutar una sola clase de pruebas de Java:
+
+```bash
+cd java-api
+mvn -Dtest=StudentRepositoryTest test
+```
+
+Para instalar las dependencias de desarrollo y ejecutar todas las pruebas de Python con el entorno virtual activado:
+
+```bash
+cd python-api
+python -m pip install -r requirements-dev.txt
+python -m pytest -v
+```
+
+Para ejecutar una sola función de prueba de Python:
+
+```bash
+cd python-api
+python -m pytest -v tests/test_predictor.py::test_grade_is_limited_to_ten
+```
+
+### Pruebas con Docker Compose
+
+Docker Compose permite ejecutar las pruebas sin instalar Java, Maven o Python en el equipo. Desde la raíz del repositorio, ejecuta Java y Python de forma independiente:
+
+```bash
+docker compose run --rm java-tests
+docker compose run --rm python-tests
+```
+
+Los servicios `java-tests` y `python-tests` pertenecen al perfil `tests`. Por este motivo no se inician al ejecutar `docker compose up --build`. Tampoco dependen de los servicios de la aplicación, publican puertos ni arrancan los servidores. Cada contenedor muestra los resultados en la terminal, conserva el código de salida de las pruebas y se elimina después de terminar gracias a `--rm`.
+
+Las carpetas `java-api` y `python-api` se montan dentro de sus contenedores de pruebas. Así, cada ejecución utiliza el código local más reciente. Maven, JUnit, Mockito y pytest se incluyen únicamente en las imágenes que ejecutan pruebas. Las imágenes finales de la aplicación conservan solo las herramientas necesarias para ejecutar los servicios. Esta separación mantiene pequeños y claros los contenedores de producción.
